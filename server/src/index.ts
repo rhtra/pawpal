@@ -12,23 +12,35 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 
 const app=express();
-const pool = new Pool({
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    database: process.env.DB_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    ssl: process.env.NODE_ENV === 'production'
-    ? { rejectUnauthorized: false }
-    : false,
-});
+const isProduction = process.env.NODE_ENV === 'production';
+
+const pool = new Pool(
+  process.env.DATABASE_URL
+    ? {
+        connectionString: process.env.DATABASE_URL,
+        ssl: isProduction
+          ? { rejectUnauthorized: false }
+          : undefined,
+      }
+    : {
+        host: process.env.DB_HOST || 'localhost',
+        port: Number(process.env.DB_PORT || 5432),
+        database: process.env.DB_NAME || 'pawpal',
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD,
+        ssl: false,
+      }
+);
+
 const PORT=Number(process.env.PORT||4000);
 const SECRET=process.env.JWT_SECRET||'development-only-change-me';
-app.use(cors({
-    origin: 'http://localhost:5173', // Change to your local frontend's exact port (e.g., 5173 for Vite)
-    credentials: true // Include this only if you are sending cookies or authorization headers
+app.set('trust proxy', 1);
+app.use(express.json());
+app.use(helmet());app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));app.use('/uploads',express.static(path.resolve('uploads')));app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30}));
+app.use(rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100
 }));
-app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'}}));app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));app.use(express.json({limit:'1mb'}));app.use('/uploads',express.static(path.resolve('uploads')));app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30}));
 fs.mkdirSync(path.resolve('uploads'),{recursive:true});const storage=multer.diskStorage({destination:(_req,_file,cb)=>cb(null,path.resolve('uploads')),filename:(_req,file,cb)=>cb(null,`${Date.now()}-${Math.round(Math.random()*1e9)}${path.extname(file.originalname).toLowerCase()}`)});const upload=multer({storage,limits:{fileSize:5*1024*1024},fileFilter:(_req,file,cb)=>cb(null,['image/jpeg','image/png','image/webp'].includes(file.mimetype))});
 type AuthReq=Request&{user?:{id:string}};function auth(req:AuthReq,res:Response,next:NextFunction){const h=req.headers.authorization;if(!h?.startsWith('Bearer ')){res.status(401).json({error:'Sign in required'});return}try{const d=jwt.verify(h.slice(7),SECRET) as {id:string};req.user={id:d.id};next()}catch{res.status(401).json({error:'Invalid or expired session'})}}
 const asyncRoute=(fn:(req:AuthReq,res:Response)=>Promise<unknown>)=>(req:Request,res:Response,next:NextFunction)=>fn(req as AuthReq,res).catch(next);
