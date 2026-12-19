@@ -36,7 +36,7 @@ const PORT=Number(process.env.PORT||4000);
 const SECRET=process.env.JWT_SECRET||'development-only-change-me';
 app.set('trust proxy', 1);
 app.use(express.json());
-app.use(helmet());app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));app.use('/uploads',express.static(path.resolve('uploads')));app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30}));
+app.use(helmet());app.use('/uploads',express.static(path.resolve('uploads')));app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30}));
 app.use(rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 100
