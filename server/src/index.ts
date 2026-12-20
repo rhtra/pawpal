@@ -32,10 +32,35 @@ const pool = new Pool(
       }
 );
 
+app.use(express.json());
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://pawpal-by-art.netlify.app',
+  process.env.CLIENT_ORIGIN,
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header (e.g. curl/Postman)
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    console.error('CORS blocked origin:', origin);
+    return callback(new Error('Not allowed by CORS'));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
+app.options('*', cors());
+
 const PORT=Number(process.env.PORT||4000);
 const SECRET=process.env.JWT_SECRET||'development-only-change-me';
 app.set('trust proxy', 1);
-app.use(express.json());
+
 app.use(helmet());app.use('/uploads',express.static(path.resolve('uploads')));app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30}));
 app.use(rateLimit({
     windowMs: 15 * 60 * 1000,
